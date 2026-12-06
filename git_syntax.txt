@@ -1,0 +1,45 @@
+دستورهای معمول Git
+در ترمینال، وارد پوشهٔ ریپازیتوری شوید:
+
+bash
+cd path/to/cloned-repository
+وضعیت و تغییرات را بررسی کنید:
+
+bash
+git status
+git diff
+فایل‌ها را برای کامیت آماده کنید:
+
+bash
+git add .
+اگر فقط می‌خواهید پوشه‌های مشخص را اضافه کنید، امن‌تر است مسیرشان را بنویسید:
+
+bash
+git add tests app.js README.md
+کامیت کنید:
+
+bash
+git commit -m "Add stateful API testing solutions"
+سپس شاخهٔ فعلی را بررسی کنید:
+
+bash
+git branch --show-current
+اگر اولین Push این شاخه به ریموت است:
+
+bash
+git push -u origin نام-شاخه
+مثلاً اگر نام شاخه main است:
+
+bash
+git push -u origin main
+اگر شاخه از قبل به ریموت وصل شده باشد، معمولاً کافی است:
+
+bash
+git push
+یک نمونهٔ کامل
+bash
+cd path/to/cloned-repository
+git status
+git add .
+git commit -m "Add Postman, JMeter, and Playwright tests"
+git push -u origin main

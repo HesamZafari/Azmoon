@@ -1,0 +1,426 @@
+{
+  "info": {
+    "name": "Food Recovery - Exam Solution",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Menu",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/menu",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "menu"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "",
+              "// Reset generated values so another run cannot supply stale IDs.",
+              "for (const key of ['menu_id', 'order_id', 'history_before']) {",
+              "  pm.environment.unset(key);",
+              "}",
+              "pm.test('Menu contains a numeric item ID', () => {",
+              "  const { menu } = pm.response.json();",
+              "  pm.expect(menu).to.be.an('array').that.is.not.empty;",
+              "  pm.expect(menu[0].id).to.be.a('number');",
+              "  pm.environment.set('menu_id', menu[0].id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Create order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/order",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"user\":\"practice-{{$guid}}\",\"items\":[{{menu_id}}]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "",
+              "// Only save the ID after verifying the create response.",
+              "pm.test('Create returns an order ID', () => {",
+              "  pm.response.to.have.status(201);",
+              "  const { orderId } = pm.response.json();",
+              "  pm.expect(orderId).to.be.a('string').and.not.be.empty;",
+              "  pm.environment.set('order_id', orderId);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Initial state",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/order/{{order_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order",
+            "{{order_id}}",
+            "status"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "",
+              "pm.test('Order starts pending with one history event', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const { status, history } = pm.response.json();",
+              "  pm.expect(status).to.eql('pending');",
+              "  pm.expect(history).to.be.an('array').with.lengthOf(1);",
+              "  pm.expect(history[0].status).to.eql('pending');",
+              "  // Save the complete baseline, including timestamps.",
+              "  pm.environment.set('history_before', JSON.stringify(history));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Deliver too early",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/order/{{order_id}}/deliver",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order",
+            "{{order_id}}",
+            "deliver"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "",
+              "pm.test('Delivery requires a paid order', () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Invalid order state for this action');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Inject payment failure",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-force-error",
+            "value": "503"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/order/{{order_id}}/pay",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order",
+            "{{order_id}}",
+            "pay"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 503', () => pm.response.to.have.status(503));",
+              "",
+              "pm.test('The failure came from the requested injection', () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Injected fault');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 State after failure",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/order/{{order_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order",
+            "{{order_id}}",
+            "status"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "",
+              "pm.test('Failed payment leaves status and full history unchanged', () => {",
+              "  const { status, history } = pm.response.json();",
+              "  pm.expect(status).to.eql('pending');",
+              "  pm.expect(history).to.deep.eql(JSON.parse(pm.environment.get('history_before')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Retry payment",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/order/{{order_id}}/pay",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order",
+            "{{order_id}}",
+            "pay"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "",
+              "// The retry uses the original order ID and sends no fault header.",
+              "pm.test('Payment succeeds', () => {",
+              "  pm.expect(pm.response.json().message).to.eql('paid');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Verify recovery",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/order/{{order_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order",
+            "{{order_id}}",
+            "status"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "",
+              "pm.test('Order is paid and history contains exactly one payment', () => {",
+              "  const { status, history } = pm.response.json();",
+              "  const baseline = JSON.parse(pm.environment.get('history_before'));",
+              "  pm.expect(status).to.eql('paid');",
+              "  pm.expect(history).to.have.lengthOf(baseline.length + 1);",
+              "  pm.expect(history.slice(0, baseline.length)).to.deep.eql(baseline);",
+              "  pm.expect(history.filter(event => event.status === 'paid')).to.have.lengthOf(1);",
+              "  pm.expect(history[history.length - 1].status).to.eql('paid');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Duplicate payment",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/order/{{order_id}}/pay",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order",
+            "{{order_id}}",
+            "pay"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "",
+              "pm.test('Duplicate payment is rejected', () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Invalid order state for this action');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Verify no duplicate",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/order/{{order_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order",
+            "{{order_id}}",
+            "status"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "",
+              "pm.test('Duplicate attempt did not change paid state or add an event', () => {",
+              "  const { status, history } = pm.response.json();",
+              "  pm.expect(status).to.eql('paid');",
+              "  pm.expect(history.map(event => event.status)).to.deep.eql(['pending', 'paid']);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Invalid menu item",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/order",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "order"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"user\":\"invalid-{{$guid}}\",\"items\":[-1]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "",
+              "pm.test('Invalid item is rejected', () => {",
+              "  pm.expect(pm.response.json().message).to.eql('A user and valid menu item IDs are required');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

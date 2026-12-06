@@ -1,0 +1,30 @@
+{
+  "name": "Food Recovery Local",
+  "values": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3001",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "menu_id",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "order_id",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "history_before",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

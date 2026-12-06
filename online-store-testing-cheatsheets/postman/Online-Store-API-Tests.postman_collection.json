@@ -1,0 +1,751 @@
+{
+  "info": {
+    "_postman_id": "2c3422f0-1ce1-4e14-b9d9-7eb8934d5f01",
+    "name": "Online-Store-API-Tests",
+    "description": "آزمون‌های API فروشگاه آنلاین؛ قراردادهای مسیر/بدنه باید با کاتالوگ واقعی یا mock server تطبیق داده شوند.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - One-time setup",
+      "description": "ثبت‌نام اختیاری/یک‌باره.",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}{{register_path}}",
+            "description": "یک‌بار اجرا کنید؛ اگر کاربر از قبل ثبت شده، این درخواست را رد کنید یا از حساب موجود استفاده کنید.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: این درخواست ثبت‌نام یک‌باره است؛ اگر کاربر از قبل وجود دارد، آن را اجرا نکنید.",
+                  "pm.test(\"ثبت‌نام: کد وضعیت مطابق تنظیم محیط است\", function () {",
+                  "  pm.expect(pm.response.code).to.eql(Number(pm.environment.get(\"register_expected_status\") || 201));",
+                  "});",
+                  "pm.test(\"پاسخ ثبت‌نام دارای شناسه یا نام کاربری است\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an(\"object\");",
+                  "  pm.expect(Boolean(data.user_id || data.id || data.username)).to.eql(true);",
+                  "  if (data.username !== undefined) pm.expect(data.username).to.eql(pm.environment.get(\"username\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Happy path E2E",
+      "description": "اجرای متوالی با Collection Runner/Newman و داده/وضعیت تازه.",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}{{login_path}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: هر دو نام رایج توکن پذیرفته می‌شود؛ توکن در دو نام متداول متغیر ذخیره می‌شود.",
+                  "pm.test(\"ورود موفق با وضعیت 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"استخراج توکن و ذخیره در Environment\", function () {",
+                  "  const data = pm.response.json();",
+                  "  const token = data.access_token || data.token;",
+                  "  pm.expect(token, \"access_token یا token باید در پاسخ باشد\").to.be.a(\"string\").and.not.empty;",
+                  "  pm.environment.set(\"access_token\", token);",
+                  "  pm.environment.set(\"auth_token\", token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}{{products_path}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: API ممکن است آرایه مستقیم یا شیء دارای products برگرداند.",
+                  "pm.test(\"دریافت محصولات با وضعیت 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"استخراج شناسه اولین محصول\", function () {",
+                  "  const data = pm.response.json();",
+                  "  const products = Array.isArray(data) ? data : data && data.products;",
+                  "  pm.expect(products, \"پاسخ باید آرایه محصولات باشد\").to.be.an(\"array\").that.is.not.empty;",
+                  "  const id = products[0] && (products[0].id !== undefined ? products[0].id : products[0].product_id);",
+                  "  pm.expect(id, \"محصول اول باید id یا product_id داشته باشد\").to.not.equal(undefined);",
+                  "  pm.environment.set(\"product_id\", id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add to cart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}{{cart_path}}",
+            "description": "اگر product_id عددی است، متغیر باید JSON number بسط شود؛ در صورت رشته بودن، مقدار را در بدنه داخل کوتیشن بگذارید.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{product_id}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: وضعیت موفق پیش‌فرض 200 است؛ در صورت تفاوت قرارداد API این آزمون را تنظیم کنید.",
+                  "pm.test(\"افزودن به سبد با وضعیت موفق\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test(\"پاسخ افزودن به سبد معتبر است\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an(\"object\");",
+                  "  pm.expect(Boolean(data.message || data.item || data.product_id || data.cart)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create order",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}{{orders_path}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: order_id و id هر دو پشتیبانی می‌شوند تا تفاوت نمونه‌ها پوشش داده شود.",
+                  "pm.test(\"ثبت سفارش با وضعیت 200 یا 201\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test(\"استخراج و ذخیره شناسه سفارش\", function () {",
+                  "  const data = pm.response.json();",
+                  "  const id = data.order_id !== undefined ? data.order_id : data.id;",
+                  "  pm.expect(id, \"پاسخ باید order_id یا id داشته باشد\").to.not.equal(undefined);",
+                  "  pm.environment.set(\"order_id\", id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}{{orders_path}}/{{order_id}}{{pay_suffix}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: مقادیر مجاز از Environment خوانده می‌شوند؛ پیش‌فرض PAID,COMPLETED است.",
+                  "pm.test(\"پرداخت با وضعیت HTTP موفق\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test(\"وضعیت پرداخت در پاسخ مورد انتظار است\", function () {",
+                  "  const data = pm.response.json();",
+                  "  const allowed = (pm.environment.get(\"paid_statuses\") || \"PAID,COMPLETED\").split(\",\").map(x => x.trim().toUpperCase()).filter(Boolean);",
+                  "  pm.expect(data.status, \"فیلد status لازم است؛ قرارداد پاسخ را در صورت تفاوت تطبیق دهید\").to.be.a(\"string\");",
+                  "  pm.expect(allowed).to.include(data.status.toUpperCase());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify order status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}{{orders_path}}/{{order_id}}{{status_suffix}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: مقایسه بدون حساسیت به بزرگی/کوچکی حروف؛ فهرست مجاز قابل تنظیم است.",
+                  "pm.test(\"دریافت وضعیت سفارش با 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"سفارش پس از پرداخت PAID/COMPLETED است\", function () {",
+                  "  const data = pm.response.json();",
+                  "  const allowed = (pm.environment.get(\"paid_statuses\") || \"PAID,COMPLETED\").split(\",\").map(x => x.trim().toUpperCase()).filter(Boolean);",
+                  "  pm.expect(data.status, \"پاسخ سفارش باید status داشته باشد\").to.be.a(\"string\");",
+                  "  pm.expect(allowed).to.include(data.status.toUpperCase());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Negative checks",
+      "description": "کدهای خطا صریحاً با Environment قابل تنظیم‌اند؛ بدنه خطا نیز بررسی می‌شود.",
+      "item": [
+        {
+          "name": "Invalid login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}{{login_path}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{invalid_username}}\",\n  \"password\": \"{{invalid_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: کد خطای مورد انتظار از محیط خوانده می‌شود؛ پیش‌فرض 401.",
+                  "pm.test(\"ورود نامعتبر با کد مورد انتظار\", function () { pm.expect(pm.response.code).to.eql(Number(pm.environment.get(\"invalid_login_status\") || 401)); });",
+                  "pm.test(\"پاسخ خطا دارای جزئیات است\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an(\"object\");",
+                  "  pm.expect(Boolean(data.detail || data.error || data.message)).to.eql(true);",
+                  "});",
+                  "pm.test(\"در پاسخ خطا توکن صادر نشده است\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Boolean(data.access_token || data.token)).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unauthorized products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}{{products_path}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: کد پیش‌فرض 401 است؛ در صورت مستند بودن 403، متغیر را تغییر دهید.",
+                  "pm.test(\"دسترسی بدون توکن رد می‌شود\", function () { pm.expect(pm.response.code).to.eql(Number(pm.environment.get(\"unauthorized_status\") || 401)); });",
+                  "pm.test(\"پاسخ دسترسی غیرمجاز شامل خطاست\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Boolean(data.detail || data.error || data.message)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid product",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}{{cart_path}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": 99999,\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: کد خطا باید یکی از مقادیر صریح محیط باشد (پیش‌فرض 400 یا 404).",
+                  "pm.test(\"محصول نامعتبر با کد خطای مورد انتظار رد می‌شود\", function () {",
+                  "  const allowed = (pm.environment.get(\"invalid_product_statuses\") || \"400,404\").split(\",\").map(x => Number(x.trim())).filter(Number.isFinite);",
+                  "  pm.expect(allowed).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"پاسخ محصول نامعتبر دارای پیام خطاست\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Boolean(data.detail || data.error || data.message)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Alternative path - cancel",
+      "description": "مسیر لغو فرضی POST {orders_path}/{id}/cancel است؛ حتماً با کاتالوگ/ماک تطبیق دهید. Flow Runner ممکن است اجرای مرتب درخواست‌ها و وضعیت تازه لازم داشته باشد.",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}{{login_path}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: هر دو نام رایج توکن پذیرفته می‌شود؛ توکن در دو نام متداول متغیر ذخیره می‌شود.",
+                  "pm.test(\"ورود موفق با وضعیت 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"استخراج توکن و ذخیره در Environment\", function () {",
+                  "  const data = pm.response.json();",
+                  "  const token = data.access_token || data.token;",
+                  "  pm.expect(token, \"access_token یا token باید در پاسخ باشد\").to.be.a(\"string\").and.not.empty;",
+                  "  pm.environment.set(\"access_token\", token);",
+                  "  pm.environment.set(\"auth_token\", token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}{{products_path}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: API ممکن است آرایه مستقیم یا شیء دارای products برگرداند.",
+                  "pm.test(\"دریافت محصولات با وضعیت 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"استخراج شناسه اولین محصول\", function () {",
+                  "  const data = pm.response.json();",
+                  "  const products = Array.isArray(data) ? data : data && data.products;",
+                  "  pm.expect(products, \"پاسخ باید آرایه محصولات باشد\").to.be.an(\"array\").that.is.not.empty;",
+                  "  const id = products[0] && (products[0].id !== undefined ? products[0].id : products[0].product_id);",
+                  "  pm.expect(id, \"محصول اول باید id یا product_id داشته باشد\").to.not.equal(undefined);",
+                  "  pm.environment.set(\"product_id\", id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add to cart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}{{cart_path}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{product_id}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: وضعیت موفق پیش‌فرض 200 است؛ در صورت تفاوت قرارداد API این آزمون را تنظیم کنید.",
+                  "pm.test(\"افزودن به سبد با وضعیت موفق\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test(\"پاسخ افزودن به سبد معتبر است\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an(\"object\");",
+                  "  pm.expect(Boolean(data.message || data.item || data.product_id || data.cart)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create order for cancellation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}{{orders_path}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: order_id و id هر دو پشتیبانی می‌شوند تا تفاوت نمونه‌ها پوشش داده شود.",
+                  "pm.test(\"ثبت سفارش با وضعیت 200 یا 201\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test(\"استخراج و ذخیره شناسه سفارش\", function () {",
+                  "  const data = pm.response.json();",
+                  "  const id = data.order_id !== undefined ? data.order_id : data.id;",
+                  "  pm.expect(id, \"پاسخ باید order_id یا id داشته باشد\").to.not.equal(undefined);",
+                  "  pm.environment.set(\"cancelled_order_id\", id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel order",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}{{orders_path}}/{{cancelled_order_id}}{{cancel_suffix}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: انتظار پیش‌فرض HTTP 200/204؛ مسیر و قرارداد لغو باید با کاتالوگ تطبیق داده شود.",
+                  "pm.test(\"لغو سفارش با وضعیت موفق\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 204]); });",
+                  "if (pm.response.code !== 204) pm.test(\"پاسخ لغو وضعیت CANCELLED دارد\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.status, \"پاسخ لغو باید status داشته باشد\").to.be.a(\"string\");",
+                  "  pm.expect(data.status.toUpperCase()).to.eql((pm.environment.get(\"cancelled_status\") || \"CANCELLED\").toUpperCase());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Attempt payment - expected rejection",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}{{orders_path}}/{{cancelled_order_id}}{{pay_suffix}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: سفارش لغوشده نباید پرداخت شود؛ کدهای مجاز خطا از Environment تعیین می‌شوند.",
+                  "pm.test(\"پرداخت سفارش لغوشده رد می‌شود\", function () {",
+                  "  const allowed = (pm.environment.get(\"cancelled_payment_statuses\") || \"400,422\").split(\",\").map(x => Number(x.trim())).filter(Number.isFinite);",
+                  "  pm.expect(allowed).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"پاسخ رد پرداخت دارای پیام خطاست\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Boolean(data.detail || data.error || data.message)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify cancelled order status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}{{orders_path}}/{{cancelled_order_id}}{{status_suffix}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// توضیح: اعتبارسنجی وضعیت نهایی پس از تلاش پرداخت ناموفق.",
+                  "pm.test(\"دریافت سفارش لغوشده با 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"وضعیت همچنان CANCELLED است\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.status, \"پاسخ سفارش باید status داشته باشد\").to.be.a(\"string\");",
+                  "  pm.expect(data.status.toUpperCase()).to.eql((pm.environment.get(\"cancelled_status\") || \"CANCELLED\").toUpperCase());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": []
+}
