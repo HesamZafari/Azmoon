@@ -1,0 +1,6 @@
+$env:GAPGPT_BASE_URL = Read-Host "https://api.gapgpt.ir/v1"
+$env:GAPGPT_MODEL = Read-Host "gapgpt-deepseek-v4.1-flash"
+$env:GAPGPT_API_KEY = Read-Host -MaskInput "sk-Ce1U0ZnRNfHXPyyVZPpNBUEEYyIFkk0ec5fP02B22qEDyrxq"
+
+
+python .\practice-studio\ask.py
