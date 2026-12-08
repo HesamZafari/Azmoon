@@ -31,3 +31,9 @@ python -m playwright codegen https://www.google.com
 
 
 python -m playwright codegen --channel=chrome https://www.google.com
+
+
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r .\practice-studio\requirements.txt
