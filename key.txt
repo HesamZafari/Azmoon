@@ -37,3 +37,14 @@ python -m playwright codegen --channel=chrome https://www.google.com
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r .\practice-studio\requirements.txt
+
+
+
+وشهٔ offline-packages را همراه مخزن به سیستم جدید منتقل کنید. برای مثال، می‌توانید آن را ZIP کنید یا با فلش منتقل کنید. خود .venv را منتقل نکنید.
+روی سیستم جدید: نصب آفلاین
+پس از نصب Python، از ریشهٔ مخزن اجرا کنید:
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --no-index --find-links .\offline-packages -r .\practice-studio\requirements.txt
+برای بررسی نصب:
+python -m pip show openai
