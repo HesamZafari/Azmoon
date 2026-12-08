@@ -43,3 +43,69 @@ git status
 git add .
 git commit -m "Add Postman, JMeter, and Playwright tests"
 git push -u origin main
+
+
+
+برای دریافت پروژه:
+git clone <آدرس-مخزن>
+cd <نام-پوشه-پروژه>
+اگر پروژه از قبل روی سیستم است، وارد پوشهٔ آن شوید. چند دستور پرکاربرد Git:
+git status
+git pull
+git add .
+git commit -m "شرح تغییر"
+git push
+git pull تغییرات مخزن را می‌گیرد؛ add و commit تغییرات را برای ثبت آماده می‌کنند؛ push آن‌ها را به مخزن می‌فرستد.
+۲. نصب Python و آماده‌سازی محیط
+Python 3 را نصب کنید و هنگام نصب، گزینهٔ افزودن Python به PATH را فعال کنید. در PowerShell بررسی کنید:
+python --version
+py --version
+python -m pip --version
+از ریشهٔ پروژه، محیط مجازی بسازید و فعال کنید:
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+اگر PowerShell اجازهٔ فعال‌سازی نداد، برای همان پنجره اجرا کنید:
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+۳. نصب وابستگی‌های Python
+فایل practice-studio\requirements.txt وابستگی openai>=2,<4 را مشخص می‌کند. از ریشهٔ پروژه اجرا کنید:
+python -m pip install --upgrade pip
+python -m pip install -r .\practice-studio\requirements.txt
+پس از نصب، برای اجرای برنامه:
+python .\practice-studio\ask.py
+۴. تنظیمات API برای ask.py
+طبق راهنمای practice-studio\README.md، برنامه به نشانی پایه، شناسهٔ مدل و کلید API سرویس GapGPT نیاز دارد. آن‌ها را در همان پنجرهٔ PowerShell تنظیم کنید:
+$env:GAPGPT_BASE_URL = Read-Host "API base URL"
+$env:GAPGPT_MODEL = Read-Host "Model ID"
+$env:GAPGPT_API_KEY = Read-Host -MaskInput "GapGPT API key"
+سپس سؤال را در practice-studio\question\question.md بنویسید و برنامه را اجرا کنید. پاسخ در پوشهٔ practice-studio\answer ذخیره می‌شود. این متغیرها با بستن پنجرهٔ ترمینال پاک می‌شوند؛ کلید API را داخل Git commit یا منتشر نکنید.
+۵. نصب Node.js و npm
+Node.js را با نسخهٔ LTS نصب کنید؛ نصب Node.js معمولاً npm را هم نصب می‌کند. برای بررسی:
+node --version
+npm --version
+این‌ها برای اسکریپت ask.py لازم نیستند، اما پروژه پوشه‌های Node.js و Playwright هم دارد. برای نصب وابستگی‌های یک پروژهٔ Playwright، از پوشه‌ای که package.json دارد اجرا کنید، مثلاً:
+cd .\challenges\food-recovery\playwright
+npm install
+یا برای پروژهٔ دیگر:
+cd ..\..\online-store-testing-cheatsheets\playwright
+npm install
+۶. نصب و اجرای Newman
+Newman برای اجرای کالکشن Postman از خط فرمان است. نصب سراسری با npm:
+npm install -g newman
+newman --version
+در پروژهٔ food-recovery، راهنما دستور اجرای کالکشن را از پوشهٔ challenges\food-recovery\postman-newman مشخص می‌کند. برای مثال:
+cd .\challenges\food-recovery\postman-newman
+npx newman run food-recovery.collection.json -e food-recovery.environment.json --bail --reporters cli,json --reporter-json-export newman-report.json
+npx می‌تواند Newman را برای همان اجرا فراهم کند؛ اگر Newman را به‌صورت سراسری نصب کرده‌اید، معمولاً می‌توانید npx newman را با newman جایگزین کنید. کد خروجی را در PowerShell ببینید:
+$LASTEXITCODE
+ترتیب کوتاه برای اجرای ask.py روی سیستم جدید
+git clone <آدرس-مخزن>
+cd <نام-پوشه-پروژه>
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r .\practice-studio\requirements.txt
+$env:GAPGPT_BASE_URL = Read-Host "API base URL"
+$env:GAPGPT_MODEL = Read-Host "Model ID"
+$env:GAPGPT_API_KEY = Read-Host -MaskInput "GapGPT API key"
+python .\practice-studio\ask.py
