@@ -1,6 +1,33 @@
-$env:GAPGPT_BASE_URL = Read-Host "https://api.gapgpt.ir/v1"
-$env:GAPGPT_MODEL = Read-Host "gapgpt-deepseek-v4.1-flash"
-$env:GAPGPT_API_KEY = Read-Host -MaskInput "sk-Ce1U0ZnRNfHXPyyVZPpNBUEEYyIFkk0ec5fP02B22qEDyrxq"
-
+$env:GAPGPT_BASE_URL = 'https://api.gapgpt.ir/v1'
+$env:GAPGPT_MODEL = 'gapgpt-deepseek-v4.1-flash'
+$secret = Read-Host 'sk-Ce1U0ZnRNfHXPyyVZPpNBUEEYyIFkk0ec5fP02B22qEDyrxq' -AsSecureString
+$env:GAPGPT_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+Remove-Variable secret
 
 python .\practice-studio\ask.py
+
+
+
+$env:GAPGPT_BASE_URL = 'https://api.gapgpt.ir/v1'
+$secret = Read-Host 'sk-Ce1U0ZnRNfHXPyyVZPpNBUEEYyIFkk0ec5fP02B22qEDyrxq' -AsSecureString
+$env:GAPGPT_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password.Trim()
+Remove-Variable secret
+
+
+python -m pip install -r .\practice-studio\requirements.txt
+python .\practice-studio\ask.py
+
+
+$env:NODE_TLS_REJECT_UNAUTHORIZED="0"
+python -m playwright install chromium
+
+
+pip install playwright
+python -m playwright install chromium
+
+
+
+python -m playwright codegen https://www.google.com
+
+
+python -m playwright codegen --channel=chrome https://www.google.com

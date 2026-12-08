@@ -1,6 +1,7 @@
 import os
 import re
 import sys
+import time
 from getpass import getpass
 from urllib.parse import urlsplit
 
@@ -30,13 +31,30 @@ def generate(prompt):
         raise GapGPTError("نشانی پایهٔ HTTPS را از پنل GapGPT وارد کنید.")
 
     options = {"reasoning": {"effort": "none"}} if model == "gapgpt-deepseek-v4.1-flash" else {}
-    print(f"Sending to GapGPT ({model}). Waiting up to 60 seconds for a response…",
+    timeout = int(os.environ.get("GAPGPT_TIMEOUT", "300"))
+    if not 1 <= timeout <= 3600:
+        raise GapGPTError("GAPGPT_TIMEOUT باید عددی بین 1 و 3600 ثانیه باشد.")
+    print(f"Sending to GapGPT ({model}). Waiting up to {timeout} seconds for a response…",
           file=sys.stderr, flush=True)
+    deadline = time.monotonic() + timeout
     try:
-        with OpenAI(api_key=key, base_url=base, timeout=60, max_retries=0,
-                    http_client=DefaultHttpxClient(follow_redirects=False)) as client:
-            response = client.responses.create(model=model, input=prompt, **options)
-            reply = response.output_text.strip()
+        # A long read timeout is divided into bounded attempts so temporary
+        # network timeouts do not immediately discard a potentially slow reply.
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise APITimeoutError(request=None, message="Request timed out")
+            try:
+                with OpenAI(api_key=key, base_url=base, timeout=remaining, max_retries=0,
+                            http_client=DefaultHttpxClient(follow_redirects=False)) as client:
+                    response = client.responses.create(model=model, input=prompt, **options)
+                    reply = response.output_text.strip()
+                break
+            except APITimeoutError:
+                if time.monotonic() >= deadline:
+                    raise
+                print("The API is taking longer than expected; still waiting…",
+                      file=sys.stderr, flush=True)
     except APIStatusError as error:
         request_id = error.response.headers.get("x-request-id", "")
         trace = ""
@@ -44,7 +62,7 @@ def generate(prompt):
             trace = f" شناسهٔ درخواست: {request_id}"
         raise GapGPTError(f"GapGPT در مسیر /responses خطای HTTP {error.status_code} داد.{trace}") from None
     except APITimeoutError:
-        raise GapGPTError(f"زمان انتظار پاسخ از {parsed.hostname} تمام شد.") from None
+        raise GapGPTError(f"پس از {timeout} ثانیه هنوز پاسخی از {parsed.hostname} دریافت نشد. اجرای دوباره را امتحان کنید.") from None
     except APIConnectionError as error:
         cause = type(error.__cause__).__name__
         raise GapGPTError(f"ارتباط با {parsed.hostname} کامل نشد ({cause}).") from None

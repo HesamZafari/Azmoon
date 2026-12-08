@@ -1,15 +1,90 @@
+حتماً؛ این نسخه سطح متوسط است و روی مفاهیم اصلی JMeter تمرکز دارد: CSV، احراز هویت، استخراج توکن، ارسال درخواست وابسته و بررسی پاسخ.
 
-تست یکپارچگی
-تست یکپارچگی تست یکچارچگی صورت چالش: سناریوی ثبت سفارش تا تسویه (Order-to-Fulfillment) هدف این است که یک چرخه چندمرحله‌ای را با متغیرها، اسکریپت‌های تست، و اعتبارسنجی منطق بیزینس در Postman زنجیره‌وار اجرا کنید.
+چالش JMeter: تست عملکرد ورود و ثبت سفارش
+سناریو
+یک فروشگاه آنلاین می‌خواهد بررسی کند که با افزایش کاربران، کاربران بتوانند وارد شوند و سفارش ثبت کنند.
 
-پیش‌نیاز فرضی (API Endpoints): POST /api/v1/auth/token (ورود و دریافت JWT) POST /api/v1/wallets/deposit (شارژ کیف پول) POST /api/v1/orders (ایجاد سفارش با وضعیت اولیه PENDING) POST /api/v1/orders/{{orderId}}/pay (کسر از کیف پول و تغییر وضعیت به PAID) GET /api/v1/orders/{{orderId}} (استعلام وضعیت نهایی) تسک‌های چالش: مدیریت داینامیک توکن (Pre-request Script):
+مسیر هر کاربر
+ورود به سامانهPOST /api/login
+استخراج توکن دسترسی از پاسخ
+دریافت فهرست محصولاتGET /api/products
+ثبت سفارش با یکی از محصولاتPOST /api/orders
+بررسی کد پاسخ و وجود شناسه سفارش
+داده‌های ورودی
+یک فایل users.csv داشته باش:
 
-در اسکریپت فولدر/کالکشن شرطی بگذارید: اگر authToken وجود نداشت یا منقضی شده بود، خودکار ریکوئست لاگین را بفرستد و توکن جدید را ست کند. زنجیره‌سازی داده‌ها (Data Chaining):
+csv
+username,password,productId
+user1,password1,101
+user2,password2,102
+user3,password3,103
+در JMeter از CSV Data Set Config برای خواندن اطلاعات استفاده کن.
 
-خروجی لاگین -> ست کردن bearerToken در Environment. خروجی ساخت سفارش -> ذخیره orderId و orderAmount در متغیرهای کالکشن. سناریوی منفی / Race Condition ساده (Negative Integration):
+تنظیم بار
+تعداد کاربران: ۵۰
+Ramp-up: ۶۰ ثانیه
+تعداد تکرار هر کاربر: ۵ بار
+در صورت نیاز، زمان تست را حدود ۵ دقیقه نگه دار.
+اجزای پیشنهادی Test Plan
+text
+Test Plan
+└── Thread Group
+    ├── CSV Data Set Config
+    ├── HTTP Request Defaults
+    ├── HTTP Header Manager
+    ├── Once Only Controller
+    │   └── HTTP Request - Login
+    │       └── JSON Extractor - accessToken
+    ├── HTTP Request - Get Products
+    │   ├── Response Assertion
+    │   └── JSON Assertion (در صورت نیاز)
+    └── HTTP Request - Create Order
+        ├── HTTP Header Manager - Authorization
+        ├── Response Assertion
+        └── JSON Extractor - orderId
+نمونه درخواست‌ها
+ورود:
 
-قبل از شارژ کیف پول، سعی کنید متد پرداخت (/pay) را صدا بزنید و اعتبارسنجی کنید که خطای 402 Payment Required یا 400 Insufficient Funds با ساختار ارور استاندارد برگردد. تست موفق و Assertion منطقی:
+http
+POST /api/login
+Content-Type: application/json
+json
+{
+  "username": "${username}",
+  "password": "${password}"
+}
+در پاسخ فرض کن چنین ساختاری داریم:
 
-کیف پول را معادل دقیق orderAmount شارژ کنید. متد پرداخت را صدا بزنید (باید 200 OK باشد). در متد آخر (GET /orders/{{orderId}}): زمان پاسخ زیر 500ms باشد. فیلد status دقیقاً برابر "PAID" باشد. تایم‌استمپ paidAt نال نبوده و معتبر باشد. پاکسازی خودکار (Tear-down / Post-response Script): در انتهای اجرای کالکشن، متغیرهای موقت ساخته‌شده (orderId و …) از Environment پاک شوند تا برای اجرای بعدی در CI/CD (توسط Newman) آلودگی داده‌ای ایجاد نشود. خروجی مورد انتظار برای ارزیابی: کالکشن را به همراه Environment خروجی بگیرید (یا اسکریپت‌های تست را بنویسید) به طوری که اجرای آن با Newman CLI بدون هیچ خطایی (Zero Failures) پاس شود:--
+json
+{
+  "accessToken": "eyJ...",
+  "userId": 123
+}
+با JSON Extractor مقدار accessToken را در متغیر accessToken ذخیره کن.
 
-خروجی پاسخ بصورت COLLECTION POSTMAN باشد و فایل های مورد نساز ایجاد ش.د
+دریافت محصولات:
+
+http
+GET /api/products
+Authorization: Bearer ${accessToken}
+ثبت سفارش:
+
+http
+POST /api/orders
+Authorization: Bearer ${accessToken}
+Content-Type: application/json
+json
+{
+  "productId": "${productId}",
+  "quantity": 1
+}
+معیارهای قبولی
+ورود موفق باشد و توکن استخراج شود.
+درخواست‌های محصولات و سفارش با توکن ارسال شوند.
+پاسخ ثبت سفارش کد موفقیت مورد انتظار، مثلاً 201، داشته باشد.
+فیلد orderId در پاسخ سفارش وجود داشته باشد.
+در گزارش، میانگین زمان پاسخ، نرخ خطا و تعداد درخواست‌ها را بررسی کنی.
+
+
+-----
+فایل های نهایی خواسته شده را طبق سوال اماده کن . میخوام نمره کاملی بگیرم 
