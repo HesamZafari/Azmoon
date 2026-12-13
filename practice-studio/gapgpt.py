@@ -31,7 +31,7 @@ def generate(prompt):
         raise GapGPTError("نشانی پایهٔ HTTPS را از پنل GapGPT وارد کنید.")
 
     options = {"reasoning": {"effort": "none"}} if model == "gapgpt-deepseek-v4.1-flash" else {}
-    timeout = int(os.environ.get("GAPGPT_TIMEOUT", "300"))
+    timeout = int(os.environ.get("GAPGPT_TIMEOUT", "900"))
     if not 1 <= timeout <= 3600:
         raise GapGPTError("GAPGPT_TIMEOUT باید عددی بین 1 و 3600 ثانیه باشد.")
     print(f"Sending to GapGPT ({model}). Waiting up to {timeout} seconds for a response…",

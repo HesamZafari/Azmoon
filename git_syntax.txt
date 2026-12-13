@@ -109,3 +109,9 @@ $env:GAPGPT_BASE_URL = Read-Host "API base URL"
 $env:GAPGPT_MODEL = Read-Host "Model ID"
 $env:GAPGPT_API_KEY = Read-Host -MaskInput "GapGPT API key"
 python .\practice-studio\ask.py
+
+
+$env:GAPGPT_BASE_URL = 'https://api.gapgpt.ir/v1'
+$secret = Read-Host 'sk-Ce1U0ZnRNfHXPyyVZPpNBUEEYyIFkk0ec5fP02B22qEDyrxq' -AsSecureString
+$env:GAPGPT_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password.Trim()
+Remove-Variable secret

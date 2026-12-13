@@ -1,50 +1,185 @@
+راهنمای راه‌اندازی ویندوز، نصب آفلاین وابستگی‌ها و استخراج Locator با Playwright
+==========================================================================
+
+این راهنما برای اجرا در PowerShell و از پوشهٔ اصلی ریپازیتوری است؛ پوشه‌ای که
+practice-studio و offline-packages داخل آن هستند. دستورات را به همین ترتیب اجرا کنید.
+
+نکته‌های مهم پیش از شروع
+-----------------------
+- فایل‌های offline-packages فعلی برای Windows 64-bit و Python 3.13 هستند.
+  روی Linux/macOS، ویندوز 32-bit/ARM، یا نسخهٔ دیگری از Python قابل اتکا نیستند.
+- نصب آفلاین فقط وقتی ممکن است که همهٔ فایل‌های وابستگی در پوشهٔ بسته‌ها باشند.
+- استفاده از سرویس GapGPT/OpenAI و باز کردن سایت برای codegen به اینترنت و دسترسی
+  شبکه‌ای نیاز دارد؛ نصب آفلاین پکیج، دسترسی به API یا سایت را آفلاین نمی‌کند.
+- کلید API را داخل key.txt یا فایل‌های پروژه ننویسید و در Git ثبت نکنید.
+- Playwright پایتون و Playwright برای Node.js دو نصب جدا هستند. این بخش از نسخهٔ
+  Python استفاده می‌کند.
+
+۱. بررسی سیستم و رفتن به ریشهٔ مخزن
+----------------------------------
+# نمایش نسخه و نوع Python؛ ادامه فقط با Python 3.13 و Windows 64-bit مناسب است.
+py -3.13 --version
+py -3.13 -c "import platform,struct; print(platform.platform()); print(struct.calcsize('P')*8, 'bit')"
+
+# اگر ترمینال در پوشهٔ دیگری باز است، مسیر زیر را با مسیر واقعی مخزن عوض کنید.
+Set-Location 'C:\مسیر\واقعی\Azmoon'
+Get-ChildItem .\offline-packages
+
+۲. اگر Python 3.13 نصب نیست
+---------------------------
+# روی سیستم دارای اینترنت: winget روش اول است.
+winget install Python.Python.3.13
+
+# اگر winget کار نکرد، در مرورگر به صفحهٔ رسمی بروید و Windows installer (64-bit)
+# برای Python 3.13 را دانلود کنید، فایل را اجرا کنید، Add python.exe to PATH را
+# فعال کنید و Install Now را بزنید. صفحه: https://www.python.org/downloads/windows/
+# برای سیستم آفلاین، نصاب را روی سیستم دیگری دانلود و با USB منتقل کنید.
+
+# پس از نصب، PowerShell را ببندید و دوباره باز کنید، سپس بررسی کنید:
+py -3.13 --version
+
+۳. ساخت محیط مجازی و نصب آفلاین نیازمندی‌های Python
+--------------------------------------------------
+# محیط مجازی جداگانه می‌سازد تا پکیج‌ها با Python سیستم قاطی نشوند.
+py -3.13 -m venv .venv
+
+# فعال‌سازی برای همین پنجرهٔ PowerShell.
+.\.venv\Scripts\Activate.ps1
+
+# اگر اجرای اسکریپت در همین پنجره منع شد، فقط برای همین نشست اجازه بدهید:
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+
+# نصب فقط از پوشهٔ محلی؛ --no-index مانع مراجعه به اینترنت/PyPI می‌شود.
+python -m pip install --no-index --find-links .\offline-packages -r .\practice-studio\requirements.txt
+
+# بررسی نصب پکیج OpenAI و وابستگی‌ها.
+python -m pip show openai
+python -m pip check
+
+# اگر پیام No matching distribution یافتید، wheelها با سیستم یا Python سازگار
+# نیستند یا یک وابستگی در offline-packages جا افتاده است. نصب آنلاین را امتحان
+# نکنید؛ روی رایانهٔ اینترنت‌دار wheelهای سازگار را برای Python/سیستم مقصد تهیه
+# کنید و همه را به offline-packages منتقل کنید.
+
+۴. تنظیم کلید و اجرای برنامهٔ تمرین (در صورت نیاز)
+------------------------------------------------
+# تنظیم نشانی API؛ در صورت استفاده از سرویس دیگر، نشانی پنل همان سرویس را بگذارید.
 $env:GAPGPT_BASE_URL = 'https://api.gapgpt.ir/v1'
+
+# شناسهٔ مدل را از پنل سرویس بگیرید؛ این مقدار پیش‌فرض نمونه است.
 $env:GAPGPT_MODEL = 'gapgpt-deepseek-v4.1-flash'
-$secret = Read-Host 'sk-Ce1U0ZnRNfHXPyyVZPpNBUEEYyIFkk0ec5fP02B22qEDyrxq' -AsSecureString
-$env:GAPGPT_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
-Remove-Variable secret
 
-python .\practice-studio\ask.py
-
-
-
-$env:GAPGPT_BASE_URL = 'https://api.gapgpt.ir/v1'
-$secret = Read-Host 'sk-Ce1U0ZnRNfHXPyyVZPpNBUEEYyIFkk0ec5fP02B22qEDyrxq' -AsSecureString
+# کلید مخفی تایپ می‌شود و در فایل ذخیره نمی‌شود.
+$secret = Read-Host 'GapGPT API key' -AsSecureString
 $env:GAPGPT_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password.Trim()
 Remove-Variable secret
 
-
-python -m pip install -r .\practice-studio\requirements.txt
+# سؤال را در practice-studio/question/question.md بنویسید، سپس برنامه را اجرا کنید.
 python .\practice-studio\ask.py
 
+# پاک‌کردن کلید از محیط همین پنجره پس از اتمام کار.
+Remove-Item Env:GAPGPT_API_KEY -ErrorAction SilentlyContinue
+Remove-Item Env:GAPGPT_BASE_URL -ErrorAction SilentlyContinue
+Remove-Item Env:GAPGPT_MODEL -ErrorAction SilentlyContinue
 
-$env:NODE_TLS_REJECT_UNAUTHORIZED="0"
-python -m playwright install chromium
+۵. تهیهٔ Playwright برای Python در حالت آفلاین
+----------------------------------------------
+# این بخش را روی سیستم اینترنت‌دار با همان Windows/Python مقصد انجام دهید.
+# اگر دسترسی به PyPI ندارید، صفحهٔ رسمی wheelهای Playwright را با مرورگر باز کنید:
+# https://pypi.org/project/playwright/#files
+# فایل wheel سازگار با Windows و Python مقصد را به offline-packages دانلود کنید.
+# Playwright معمولاً به پکیج greenlet و pyee هم نیاز دارد؛ wheelهای سازگار آن‌ها
+# را نیز از PyPI دانلود کنید. برای دریافت خودکار همهٔ wheelها، در سیستم متصل:
+py -3.13 -m pip download --only-binary=:all: --dest .\offline-packages playwright
 
+# انتقال مخزن یا دست‌کم پوشهٔ offline-packages به سیستم مقصد.
+# در سیستم مقصد، محیط مجازی را فعال کنید (بخش ۳)، سپس نصب آفلاین:
+python -m pip install --no-index --find-links .\offline-packages playwright
+python -m pip show playwright
 
-pip install playwright
-python -m playwright install chromium
-
-
-
-python -m playwright codegen https://www.google.com
-
-
+۶. استفاده از Chrome یا Edge نصب‌شده برای باز کردن سایت و ضبط Locator
+--------------------------------------------------------------------
+# این روش از مرورگر نصب‌شدهٔ سیستم استفاده می‌کند و مرورگر Playwright دانلود
+# نمی‌کند. Chrome یا Edge باید قبلاً روی سیستم نصب باشد.
+# آدرس نمونه را با صفحهٔ مجاز/موردنظر خود عوض کنید.
 python -m playwright codegen --channel=chrome https://www.google.com
 
+# برای Microsoft Edge نصب‌شده:
+python -m playwright codegen --channel=msedge https://www.google.com
 
+# مرورگر باز می‌شود؛ در آن صفحه کلیک/تایپ کنید. پنجرهٔ Inspector کد و Locatorها
+# را نشان می‌دهد. Locator مناسب را در فایل تست خود کپی کنید، مثلاً:
+# page.get_by_role("button", name="Search")
+# پایان ضبط: پنجرهٔ مرورگر و Inspector را ببندید.
 
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r .\practice-studio\requirements.txt
+# اگر Chrome/Edge نصب نیست یا channel پیدا نشد، باید مرورگر Playwright نصب شود.
+# این کار معمولاً فایل مرورگر بزرگی از اینترنت می‌گیرد و با pip --no-index حل
+# نمی‌شود. روی سیستم اینترنت‌دار (و با دسترسی شبکهٔ مناسب) اجرا کنید:
+python -m playwright install chromium
 
+# سپس برای ضبط Locator با Chromium همراه Playwright:
+python -m playwright codegen https://www.google.com
 
+# نمایش گزینه‌های کمکی codegen:
+python -m playwright codegen --help
 
-وشهٔ offline-packages را همراه مخزن به سیستم جدید منتقل کنید. برای مثال، می‌توانید آن را ZIP کنید یا با فلش منتقل کنید. خود .venv را منتقل نکنید.
-روی سیستم جدید: نصب آفلاین
-پس از نصب Python، از ریشهٔ مخزن اجرا کنید:
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+۷. اجرای سادهٔ اسکریپت Playwright روی مرورگر نصب‌شده
+---------------------------------------------------
+# این نمونه را در فایل .py ذخیره کنید و URL را به صفحهٔ موردنظر تغییر دهید.
+# برای Chrome/Edge از executable_path استفاده می‌کند؛ مسیر را مطابق نصب خود تنظیم کنید.
+@'
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        headless=False,
+        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    )
+    page = browser.new_page()
+    page.goto("https://www.google.com")
+    print("عنوان صفحه:", page.title())
+    input("برای بستن مرورگر Enter بزنید...")
+    browser.close()
+'@ | Set-Content -Encoding utf8 .\playwright_browser.py
+
+# اجرای نمونه؛ مسیر Chrome اگر متفاوت است در فایل اصلاح شود.
+python .\playwright_browser.py
+
+# مسیرهای رایج اجرایی مرورگرها (ممکن است در سیستم شما فرق داشته باشد):
+# Chrome: C:\Program Files\Google\Chrome\Application\chrome.exe
+# Chrome کاربر: $env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe
+# Edge:   C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
+
+۸. خطاهای رایج و فرمان‌های عیب‌یابی
+-----------------------------------
+# بررسی اینکه Python فعال همان نسخهٔ موردنظر است.
+python --version
+python -c "import sys; print(sys.executable)"
+
+# اگر Activate.ps1 در PowerShell مسدود بود، فعال‌سازی موقت (بخش ۳) را اجرا کنید.
+# می‌توان بدون فعال‌سازی هم Python محیط مجازی را مستقیم صدا زد:
+.\.venv\Scripts\python.exe -m pip check
+
+# فهرست پکیج‌های نصب‌شده.
+python -m pip list
+
+# بررسی نصب مرورگرها و مسیر cache Playwright.
+python -m playwright install --list
+python -c "import os; print(os.environ.get('PLAYWRIGHT_BROWSERS_PATH', '(پیش‌فرض Playwright)'))"
+
+# اگر codegen روی سایت باز نمی‌شود، ابتدا با مرورگر معمولی همان URL را باز کنید؛
+# ممکن است اینترنت، پراکسی، VPN یا محدودیت سازمانی مانع دسترسی باشد.
+# از غیرفعال‌کردن TLS/SSL استفاده نکنید؛ متغیر NODE_TLS_REJECT_UNAUTHORIZED را
+# تنظیم نکنید، چون بررسی گواهی را ناامن و نصب را همچنان نامطمئن می‌کند.
+
+# خروج از محیط مجازی در پایان کار.
+deactivate
+
+# اگر محیط مجازی خراب یا متعلق به دستگاه دیگری است، آن را منتقل نکنید؛ روی سیستم
+# مقصد دوباره بسازید. برای ساخت مجدد، ابتدا از محیط خارج شوید و سپس:
+Remove-Item -Recurse -Force .\.venv
+py -3.13 -m venv .venv
+& .\.venv\Scripts\Activate.ps1
 python -m pip install --no-index --find-links .\offline-packages -r .\practice-studio\requirements.txt
-برای بررسی نصب:
-python -m pip show openai
+
