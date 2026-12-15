@@ -183,3 +183,24 @@ py -3.13 -m venv .venv
 & .\.venv\Scripts\Activate.ps1
 python -m pip install --no-index --find-links .\offline-packages -r .\practice-studio\requirements.txt
 
+
+
+node -v
+npm.cmd -v
+npm.cmd install -g newman
+newman.cmd --version
+
+
+
+New-Item -ItemType Directory -Force .\reports | Out-Null
+
+newman.cmd run ".\challenges\food-recovery\postman-newman\food-recovery.collection.json" `
+  -e ".\challenges\food-recovery\postman-newman\food-recovery.environment.json" `
+  -r cli,json `
+  --reporter-json-export ".\reports\food-recovery-newman.json"
+
+
+Resolve-Path .\reports\food-recovery-newman.json
+
+
+
