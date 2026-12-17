@@ -112,6 +112,6 @@ python .\practice-studio\ask.py
 
 
 $env:GAPGPT_BASE_URL = 'https://api.gapgpt.ir/v1'
-$secret = Read-Host 'sk-Ce1U0ZnRNfHXPyyVZPpNBUEEYyIFkk0ec5fP02B22qEDyrxq' -AsSecureString
+$secret = Read-Host '' -AsSecureString
 $env:GAPGPT_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password.Trim()
 Remove-Variable secret
